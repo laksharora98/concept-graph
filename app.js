@@ -735,7 +735,8 @@ function drawQuestion() {
     const row = saveAttempt(q, answer);
     if (row.right) return change({ view: "right", picked: answer, draft: "", card: null, bad: [], redo: false });
     const points_to = record.attempts.at(-1).points_to;
-    const small = points_to === "P2" ? "This looks like a factorising slip, not a limits one." : "";
+    // Only when the hint is about factorising too. Under a hint about limits it would say the opposite.
+    const small = points_to === "P2" && row.points_to !== q.concept ? "This looks like a factorising slip, not a limits one." : "";
     if (!isNumber) return change({ picked: answer, tried: [...screen.tried, answer], card: miss("Not quite.", row.hint) });
     if (!cut) return change({ view: "redo", picked: answer, draft: "", bad: [], redo: true, card: miss("Not quite.", row.hint, small) });
     change({ picked: answer, bad: [answer === "none" ? "none" : "box"], card: miss("Not quite.", `Your steps are right. Now put ${q.at} in place of x in what’s left.`) });
