@@ -881,7 +881,7 @@ function drawSplit(q) {
       if (locked[i] || !values[i]) continue;
       if (waysToFill(target).some((way) => way[i] === number(i) && way.every((n, k) => !locked[k] || n === number(k)))) { locked[i] = true; continue; }
       saveStep(q, `split ${screen.part}, number ${i + 1}`, plain(number(i)), false, row.points_to);
-      return keep({ card: miss(`${plain(number(i))} doesn’t work.`, hintFor(i), notLimits()), bad: [i] });
+      return keep({ card: miss(`${number(i) > 0 ? "+" : ""}${plain(number(i))} doesn’t work.`, hintFor(i), notLimits()), bad: [i] });
     }
     const left = turn.find((i) => !locked[i]);
     if (left === undefined) return judge(readBrackets(filled()));
