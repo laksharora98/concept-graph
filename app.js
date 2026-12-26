@@ -724,7 +724,7 @@ function drawQuestion() {
 
   const mainButton = isNumber || finished ? { ask: "Check", redo: "Do it in steps", work: "" }[view] ?? "Next" : null;   // options are their own buttons
   main.innerHTML = `
-    <div class="goal">${screen.review && view === "ask" ? `<p class="small">Quick check, to see if it stuck</p>` : ""}<h1>${esc(q.ask)}</h1></div>
+    <div class="goal">${screen.review ? `<p class="small">Quick check, to see if it stuck</p>` : ""}<h1>${esc(q.ask)}</h1></div>
     <div class="field idea sums"><div class="maths line" id="sum">${isNumber ? sumHtml(q, !finished) : frac(letters(q.top), letters(q.bottom))}${slot}</div>
       ${cardHtml(card)}${words ? `<p id="words">${letters(words)}</p>` : ""}</div>
     ${under ? `<div class="act">${under}</div>` : ""}
@@ -735,8 +735,8 @@ function drawQuestion() {
     const row = saveAttempt(q, answer);
     if (row.right) return change({ view: "right", picked: answer, draft: "", card: null, bad: [], redo: false });
     const points_to = record.attempts.at(-1).points_to;
-    const small = !points_to || points_to === CONCEPT ? "" : points_to === "P2" ? "This looks like a factoring slip, not a limits one." : `This is about: ${data.concepts.find((c) => c.id === points_to).name}.`;
-    if (!isNumber) return change({ picked: answer, tried: [...screen.tried, answer], card: miss("Not quite.", row.hint, small) });
+    const small = points_to === "P2" ? "This looks like a factorising slip, not a limits one." : "";
+    if (!isNumber) return change({ picked: answer, tried: [...screen.tried, answer], card: miss("Not quite.", row.hint) });
     if (!cut) return change({ view: "redo", picked: answer, draft: "", bad: [], redo: true, card: miss("Not quite.", row.hint, small) });
     change({ picked: answer, bad: [answer === "none" ? "none" : "box"], card: miss("Not quite.", `Your steps are right. Now put ${q.at} in place of x in what’s left.`) });
   }
@@ -843,13 +843,14 @@ function drawSplit(q) {
     const made = oneByOne || alone ? soFar() : null;
     if ($("sofar")) $("sofar").innerHTML = made && (oneByOne || made.length > 1) ? `so far: ${letters(writePoly(multiply(made)))}` : "";
     $("next").textContent = typed() ? "Check" : alone ? "Show me the shape" : "Give me a hint";
+    if (second === "Show me the shape") $("second").hidden = !typed();     // the main button already says it
     $("next").disabled = typed() && (!ready() || untouched);              // the same wrong numbers can’t be checked twice
   }
   const keep = (extra) => change({ blanks: values, locked, bad: [], card: null, ...extra });
   const nextBlank = () => { fresh = false; const open = turn.filter((i) => !locked[i]); active = open[(open.indexOf(active) + 1) % open.length]; refresh(); if (!onPhone()) box(active).focus(); };
 
   // From the second slip on, it says which skill this is. The record already knows it as P2.
-  const notLimits = () => splitMisses(q, screen.part) >= 2 ? "This part is factoring, not limits." : "";
+  const notLimits = () => splitMisses(q, screen.part) >= 2 ? "This part is factorising, not limits." : "";
   // Which of the two numbers to mark. If one of them fits a right split, only the other is wrong.
   function wrongOnes() {
     const ways = waysToFill(target), fits = (i) => ways.some((way) => way[i] === number(i));

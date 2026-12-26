@@ -61,6 +61,7 @@ h1.side .maths{flex:none;font-size:1em;white-space:nowrap}
 .ask label{font-size:clamp(21px,5.4vw,26px);font-weight:700;line-height:1.2}
 .ask input{width:100%;height:50px;border-radius:10px;border:2px solid var(--point);background:var(--bg);padding:4px 12px;font-size:22px;font-weight:600}
 #box::placeholder{color:var(--soft);font-weight:400;opacity:1;font-size:17px}
+.slot #box::placeholder{font-size:.4em;transform:translateY(-.5em)}
 .answer{display:grid;gap:8px;justify-items:center}.answer .pad{width:100%}
 #none{min-height:44px;padding:2px 18px;font-size:16px;line-height:1.2;font-weight:500}
 .pad{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;touch-action:manipulation}
@@ -80,8 +81,8 @@ h1.side .maths{flex:none;font-size:1em;white-space:nowrap}
 .mark{font-weight:700}
 /* what was wrong: a red edge and a cross on its corner. What was right: a green edge and a tick */
 .cell{position:relative;display:inline-block}
-.bad input,.bad .given,button.bad{border-color:var(--miss)!important;box-shadow:0 0 0 2px var(--miss)!important;background:var(--misbg);color:var(--miss);opacity:1}
-button.good{border-color:var(--good);box-shadow:0 0 0 2px var(--good);background:var(--goodbg);color:var(--good);opacity:1}
+.bad input,.bad .given,button.bad{border-color:var(--miss)!important;box-shadow:0 0 0 2px var(--miss)!important;background:var(--misbg)!important;color:var(--miss)}
+button.good{border-color:var(--good);box-shadow:0 0 0 2px var(--good);background:var(--goodbg);color:var(--good)}
 .cell.bad::after,button.bad::after,button.good::after{content:"✕";position:absolute;top:-11px;right:-9px;width:22px;height:22px;border-radius:50%;background:var(--miss);color:var(--bg);font:700 13px/22px "Instrument Sans",system-ui,sans-serif;text-align:center}
 button.good::after{content:"✓";background:var(--good)}
 .tap,.options button,#none{position:relative}
@@ -106,16 +107,15 @@ button.good::after{content:"✓";background:var(--good)}
 /* splitting, cancelling and answering inside a question */
 .sums #words{font-size:17px;line-height:1.4}
 .line{display:flex;align-items:center;justify-content:center;gap:.3em}
-.slot{display:inline-flex;align-items:center;gap:.3em}
+.slot{display:inline-flex;align-items:center;gap:.3em;min-width:3.8em}   /* one width, so the fraction beside it never moves */
 .slot #box,.given{display:block;width:3.3em;height:1.6em;padding:0 .2em;text-align:center;font:600 .74em/1.5 "Instrument Sans",system-ui,sans-serif;border:2px solid var(--point);border-radius:.25em;background:var(--bg);color:var(--ink)}
-.given{width:auto;min-width:2em;padding:0 .4em}.given.word{font-size:.5em}
-.slot #box::placeholder{font-size:17px}
+.given.word{font-size:.5em;width:4.9em}
 .done b{color:var(--good);font-weight:700;animation:land .4s both cubic-bezier(.3,1.6,.6,1)}
 .done .mark{color:var(--good);font:700 .6em/1 "Instrument Sans",system-ui,sans-serif;animation:land .4s .12s both cubic-bezier(.3,1.6,.6,1)}
 @keyframes land{from{opacity:0;transform:scale(.3)}}
 /* cancelled: the strike slants across it and it fades, but it can still be read */
 s{position:relative;display:inline-block;text-decoration:none;color:color-mix(in srgb,currentColor 62%,var(--field))}
-s::after{content:"";position:absolute;inset:.12em .02em;background:linear-gradient(to top right,transparent calc(50% - 1.6px),var(--fieldink) calc(50% - 1.2px) calc(50% + 1.2px),transparent calc(50% + 1.6px))}
+s::after{content:"";position:absolute;inset:.12em .02em;background:linear-gradient(to bottom right,transparent calc(50% - 1.6px),var(--fieldink) calc(50% - 1.2px) calc(50% + 1.2px),transparent calc(50% + 1.6px))}
 s.now{animation:fade .5s both}s.now::after{animation:strike .35s both ease-out}
 @keyframes fade{from{color:var(--fieldink)}}
 @keyframes strike{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
@@ -125,10 +125,10 @@ s.now{animation:fade .5s both}s.now::after{animation:strike .35s both ease-out}
 .blank{width:2.15em;height:1.55em;margin:0 .1em;padding:0;text-align:center;font:600 .76em "Instrument Sans",system-ui,sans-serif;vertical-align:.06em;border:2px solid var(--fieldink);border-radius:.25em;background:var(--bg);color:var(--ink)}
 .blank.on{border-color:var(--point);box-shadow:0 0 0 3px var(--point)}
 .picked{background:color-mix(in srgb,var(--point) 28%,var(--bg))}   /* looks selected: the next key replaces it */
-.bad .picked{background:color-mix(in srgb,var(--miss) 28%,var(--bg))}
+.bad .picked{background:color-mix(in srgb,var(--miss) 28%,var(--bg))!important}
 /* a phone is too narrow for a big line of maths, so the answer and the second bracket go underneath */
-@media(max-width:560px){.line{flex-direction:column;gap:.14em}.brs.stack{flex-direction:column;align-items:center;gap:.1em}
-  .idea{gap:9px;padding-top:max(8px,calc((100vh - 640px)*.3))}}
+@media(max-width:560px){.line{flex-direction:column;gap:.14em}.slot{min-width:0}.brs.stack{flex-direction:column;align-items:center;gap:.1em}
+  .idea{gap:9px;padding-top:max(12px,calc((100vh - 640px)*.3))}}
 .free{width:min(11.5em,84vw)}
 .small-maths{font-size:22px;min-height:1.2em}
 .six{grid-template-columns:repeat(6,minmax(0,1fr))}.six button:last-child{grid-column:span 2}
@@ -147,7 +147,7 @@ p{margin:0 0 14px;max-width:62ch}
 button,input{font:inherit;color:inherit}
 button{min-height:48px;padding:10px 20px;border-radius:10px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
 button.go{background:var(--btn);border-color:var(--btn);color:var(--btnink)}
-button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.45;cursor:default}button.bad:disabled,button.good:disabled{opacity:1}
 :focus-visible{outline:3px solid var(--point);outline-offset:2px}
 main:focus-visible{outline:none}   /* it takes the focus on each new screen, but it isn't something you use */
 input[type=range]{display:block;width:100%;height:44px;accent-color:var(--point);margin:0}
@@ -189,6 +189,6 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 
   <a id="flip" href="#how">How this works</a>
 </footer>
 <!-- change the number with each new version, so a browser never mixes an old app.js with a new page -->
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
