@@ -140,8 +140,9 @@ p{margin:0 0 14px;max-width:62ch}
 .small{color:var(--soft);font-size:15px}
 
 .maths{font-family:"STIX Two Text",Georgia,serif;font-weight:500;font-size:clamp(28px,7vw,46px);line-height:1.15}
-.frac{display:inline-grid;vertical-align:middle;text-align:center;justify-items:center}
+.frac{display:inline-grid;width:max-content;vertical-align:middle;text-align:center;justify-items:center}
 .frac>span{padding:0 .25em;white-space:nowrap}
+@media(max-width:560px){.frac>span{padding:0 .15em}}
 .frac>span:first-child{justify-self:stretch;border-bottom:max(2px,.05em) solid var(--fieldink);padding-bottom:.06em}
 .frac>span:last-child{padding-top:.1em}
 
@@ -190,6 +191,6 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 
   <a id="flip" href="#how">How this works</a>
 </footer>
 <!-- change the number with each new version, so a browser never mixes an old app.js with a new page -->
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
