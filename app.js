@@ -12,12 +12,13 @@ let canSave = true;
 // Where you are. step belongs to screen 1 (x is the point, reach is the right end of its trail),
 // idea to screen 2, view and picked to a question. from is the question to go back to from the idea.
 // sum is how far a question's fraction has been split and cancelled, part and blanks the bracket being
-// filled in, note the words beside it, and order the shuffled order of a question's options.
-// at is the blank whose number was just wrong, given is true when a part came already split, and redo is
-// true from a wrong final answer until the steps have been done.
+// filled in, card the message under the maths, and order the shuffled order of a question's options.
+// bad lists what is marked wrong until it's changed (blank numbers, "box" or a bracket), tried the wrong options
+// so far, given is true when a part came already split, and redo is true from a wrong final answer until the
+// steps have been done.
 const FRESH = { name: "hook", step: "draw", x: 0.5, reach: 0.5, guess: null, idea: "split", from: null,
   question: null, view: "ask", picked: null, review: false, draft: "",
-  sum: null, part: null, blanks: [], locked: [], note: "", shape: false, order: null, at: null, given: false, redo: false };
+  sum: null, part: null, blanks: [], locked: [], card: null, shape: false, order: null, bad: [], tried: [], given: false, redo: false };
 let screen = { ...FRESH };
 
 
@@ -168,25 +169,29 @@ function missesInARow(question) {
 const main = document.getElementById("main");
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const letters = (t) => esc(t).replace(/(^|[^&#\w])x(?![a-z])/g, "$1<i>x</i>");   // x in italics, as in a textbook
+const letters = (t) => esc(t).replace(/x ([−+=]) (?=\d)/g, "x\u00a0$1\u00a0").replace(/(^|[^&#\w])x(?![a-z])/g, "$1<i>x</i>");   // x in italics, as in a textbook, and x − 2 never split over two lines
 const frac = (top, bottom) => `<span class="frac"><span>${top}</span><span>${bottom}</span></span>`;
 
+// The footer. Part-way through it counts what's right, and it only says "Struggling" while the last answer was
+// the miss, so it never argues with a right answer that's still on the screen.
 let shownState = null;
 function showState() {
-  const now = currentState(), done = now.right.size, total = questionsHere().length;
-  const part = now.state === "struggling" || (now.state === "not_seen" && done) ? `, ${done} of ${total} right` : "";
-  $("state").textContent = NAMES[now.state] + part;
-  $("state").dataset.s = now.state;
+  const now = currentState(), done = now.right.size, total = questionsHere().length, last = record.attempts.at(-1);
+  const going = last && (now.state === "not_seen" || (now.state === "struggling" && last.right));
+  const text = going ? `${done} of ${total} right` : now.state === "struggling" ? `Struggling, ${done} of ${total} right` : NAMES[now.state];
+  $("state").textContent = text;
+  $("state").dataset.s = going ? "going" : now.state;
+  $("state").style.setProperty("--done", `${(done / total) * 100}%`);
   $("state").classList.remove("changed");
-  if (shownState && shownState !== now.state) { void $("state").offsetWidth; $("state").classList.add("changed"); }
-  shownState = now.state;
+  if (shownState && shownState !== text) { void $("state").offsetWidth; $("state").classList.add("changed"); }
+  shownState = text;
 }
 
 // Shows a screen from its beginning. "extra" is anything that screen needs to know.
 const isReview = () => ["learned", "fading"].includes(currentState().state);
 function show(name, question = null, extra = {}) {
   const review = isReview();
-  screen = { ...screen, name, question: question && question.id, draft: "", view: "ask", picked: null, note: "", idea: "split", from: null, review, ...extra };
+  screen = { ...screen, name, question: question && question.id, draft: "", view: "ask", picked: null, card: null, bad: [], idea: "split", from: null, review, ...extra };
   draw();
   if (document.activeElement?.id !== "box") main.focus({ preventScroll: true });   // on a computer you can type straight away
 }
@@ -199,7 +204,7 @@ function goOn(justAsked) {
 // A question fresh on the screen: nothing split yet, and its options in a new order.
 function ask(q) {
   const sum = splitBefore(q);
-  show("question", q, { sum, given: Boolean(sum), redo: false, at: null, part: null, blanks: [], locked: [], shape: false, order: shuffled(data.answers.filter((a) => a.question === q.id).length) });
+  show("question", q, { sum, given: Boolean(sum), redo: false, tried: [], part: null, blanks: [], locked: [], shape: false, order: shuffled(data.answers.filter((a) => a.question === q.id).length) });
 }
 // Parts already split right in another question come split, so the same work isn't asked for twice.
 // Not in a later day's review, where doing it again is the point.
@@ -239,6 +244,47 @@ function draw() {
 const bar = (label, second = "") => `<div class="bar">${second ? `<button type="button" id="second">${second}</button>` : ""}<button class="go" id="next">${label}</button></div>`;
 
 
+// ---------- Right, wrong and hints ----------
+// One message at a time, always straight under the maths. A miss has a cross, a red edge and says what's wrong.
+// Once the wrong thing is being changed the message stays to be read, but it stops being red.
+//   miss    wrong, just now        cool   the same words while they fix it
+//   hint    help they asked for    right  right, with the working
+
+function cardHtml(c) {
+  if (!c) return "";
+  const mark = { miss: "✕", cool: "✕", right: "✓" }[c.kind];
+  return `<div id="say" class="say ${c.kind}" role="${c.kind === "miss" ? "alert" : "status"}"><p>${mark ? `<span class="mark" aria-hidden="true">${mark}</span> ` : ""}${c.lead ? `<b>${letters(c.lead)}</b> ` : ""}${letters(c.text)}</p>
+    ${c.small ? `<p class="small">${esc(c.small)}</p>` : ""}</div>`;
+}
+const miss = (lead, text, small = "") => ({ kind: "miss", lead, text, small });
+const hint = (text) => ({ kind: "hint", lead: "Hint:", text });
+const asHint = (c) => c && c.kind !== "hint" ? hint(c.text) : c;            // a miss that's carried on to the next screen
+
+function coolCard() {
+  if (screen.card?.kind !== "miss") return;
+  screen.card = { ...screen.card, kind: "cool" };
+  $("say")?.classList.replace("miss", "cool");
+}
+
+const isNarrow = () => main.clientWidth <= 560;                             // the same width as in index.html
+
+// Makes the maths as big as this screen allows, up to a set size. Words never shrink.
+function fitMaths() {
+  const sum = $("sum"), field = sum?.closest(".field");
+  if (!field) return;
+  const edge = getComputedStyle(field), room = field.clientWidth - parseFloat(edge.paddingLeft) - parseFloat(edge.paddingRight);
+  field.style.minHeight = "";
+  const over = () => field.scrollHeight > field.clientHeight;
+  let size = isNarrow() ? Math.min(60, field.clientWidth * 0.145) : 84;
+  for (; ; size -= 2) {
+    sum.style.fontSize = `${size}px`;
+    if (size <= 24 || (sum.scrollWidth <= room + 1 && !over())) break;
+  }
+  if (over()) field.style.minHeight = `${field.scrollHeight + 8}px`;         // very large text: let the page scroll instead
+}
+document.fonts?.addEventListener?.("loadingdone", () => fitMaths());
+
+
 // ---------- The number pad (phones only) ----------
 
 // "?phone" in the address turns the phone layout on with a mouse too. Only phone.html, the test page, uses it.
@@ -270,12 +316,14 @@ function wirePad(box, most, next = () => {}, fresh = () => false) {
 }
 
 // Keeps the box, the saved draft and the main button in step. The button works once there's a number to check.
-function wireNumber() {
+// edited() runs on every change. While isWrong() is true the next key replaces the number, and it can't be checked again as it is.
+function wireNumber(edited = () => {}, isWrong = () => false) {
   const box = $("box");
-  const changed = () => { screen.draft = box.value; $("next").disabled = readNumber(box.value) === null; };
+  const changed = () => { screen.draft = box.value; $("next").disabled = readNumber(box.value) === null || isWrong(); };
   box.value = screen.draft;
-  box.oninput = changed;
-  wirePad(() => box, 9);
+  box.classList.toggle("picked", isWrong() && onPhone());
+  box.oninput = () => { edited(); box.classList.remove("picked"); changed(); };
+  wirePad(() => box, 9, undefined, isWrong);
   changed();
 }
 
@@ -477,7 +525,7 @@ function drawIdea() {
       words: "x − 3 is on the top and the bottom. Tap it to cancel.",
     },
     why: {
-      sum: () => `<i>y</i> = ${frac(`<s>${br("−")}</s>${br("+")}`, "<s><i>x</i> − 3</s>")}`,
+      sum: () => `<i>y</i> = ${frac(`<s class="now">${br("−")}</s>${br("+")}`, `<s class="now"><i>x</i> − 3</s>`)}`,
       words: "That’s allowed because x is near 3, never exactly 3. So x − 3 isn’t zero.",
       button: "See what’s left",
     },
@@ -496,6 +544,7 @@ function drawIdea() {
     next.classList.toggle("quiet", !now.button);
     $("second").hidden = last && Boolean(screen.from);   // the main button already goes there
     $("graph").toggleAttribute("hidden", !last);
+    fitMaths();
     if (last) picture();
     const taps = $("sum").querySelectorAll(".tap");
     taps.forEach((b) => { b.onclick = () => go(screen.idea === "split" ? "cancel" : "why"); });
@@ -512,6 +561,7 @@ function drawIdea() {
   $("second").onclick = () => screen.from ? toQuestion() : show("hook");
   dress(false);
   onResize($("graph"), picture);
+  onResize(main.querySelector(".field"), fitMaths);
 }
 
 
@@ -581,35 +631,40 @@ function waysToFill(target) {
 
 
 // ---------- Screen 3: a question ----------
-// view is what the space under the question holds: ask, split, work, hint, right or working.
+// view is where they are in it: ask, split, work (tapping the fraction), redo (a wrong answer that needs its
+// steps), right or working. The maths stays in the same place through all of them.
 
 const splitRow = (q, part) => data.splits.find((s) => s.question === q.id && s.part === part);
 // The brackets a part is made of so far. Null while it still has to be split.
 const factors = (q, part) => screen.sum?.[part] || (splitRow(q, part) ? null : [q[part]]);
 
 // Changes part of the screen and draws it again, then puts the focus on what comes next.
+let cutNow = false;                                                       // true while the strike should be drawn, not just shown
 function change(extra) {
   screen = { ...screen, ...extra };
   draw();
-  const next = $("next") && !$("next").classList.contains("quiet") ? $("next") : null;
-  const to = screen.view === "split" && !onPhone() ? main.querySelector(".blank.on") : screen.view === "work" ? main.querySelector(".tap") : next;
-  if (document.activeElement?.id !== "box") to?.focus({ preventScroll: true });
-  if (screen.at !== null && to?.matches(".blank")) to.select();          // the wrong number is selected, so typing replaces it
+  cutNow = false;
+  const typing = !onPhone() && (screen.view === "split" ? main.querySelector(".blank.on") : screen.view === "ask" ? $("box") : null);
+  const next = $("next") && !$("next").classList.contains("quiet") && !$("next").disabled ? $("next") : null;
+  const to = typing || (screen.view === "work" ? main.querySelector(".tap") : null) || next || main.querySelector(".options button:not(:disabled)") || main;
+  to.focus({ preventScroll: true });
+  if (typing && screen.bad.length) typing.select();                       // the wrong number is selected, so typing replaces it
 }
 
-// Back to the question as it stood. After a wrong answer that means its steps, not the answer box.
-const backTo = (q) => show("question", q, screen.redo ? { view: "work" } : {});
+// Back to the question as it stood, with its hint. After a wrong answer that means its steps, not the answer box.
+const backTo = (q) => show("question", q, { card: asHint(screen.card), ...(screen.redo ? { view: "work" } : {}) });
 
 function openSplit(part) {
   const again = screen.part === part;                                    // keep what was filled in before
-  change({ view: "split", part, note: "", draft: "", at: null, ...(again ? {} : { blanks: [], locked: [], shape: false }) });
+  change({ view: "split", part, card: screen.redo ? asHint(screen.card) : null, draft: "", bad: [], ...(again ? {} : { blanks: [], locked: [], shape: false }) });
 }
 
 function tapFactor(q, f, part) {
   const cancels = factors(q, "top").includes(f) && factors(q, "bottom").includes(f);
   saveStep(q, "cancel", f, cancels, q.concept);
-  if (cancels) change({ sum: { ...screen.sum, cut: f }, view: "ask", note: "" });
-  else change({ view: "work", note: `${f} is only on the ${part}, so it can’t cancel.` });
+  cutNow = cancels;
+  if (cancels) change({ sum: { ...screen.sum, cut: f }, view: "ask", card: null, bad: [] });
+  else change({ view: "work", bad: [`${part} ${f}`], card: miss("Not that one.", `${f} is only on the ${part}, so it can’t cancel.`) });
 }
 
 // The fraction as it stands: whole parts to split, brackets to cancel, or what's left.
@@ -621,8 +676,9 @@ function sumHtml(q, canTap) {
     let used = false;
     return list.map((f) => {
       const text = letters(list.length > 1 ? `(${f})` : f);
-      if (cut && f === cut && !used) { used = true; return `<s>${text}</s>`; }
-      return canTap && bothSplit && !cut && (list.length > 1 || screen.sum) ? `<button type="button" class="tap" data-part="${part}" data-factor="${f}" aria-label="Cancel ${f}">${text}</button>` : text;
+      if (cut && f === cut && !used) { used = true; return `<s class="${cutNow ? "now" : ""}">${text}</s>`; }
+      const wrong = screen.bad.includes(`${part} ${f}`);
+      return canTap && bothSplit && !cut && (list.length > 1 || screen.sum) ? `<button type="button" class="tap ${wrong ? "bad" : ""}" data-part="${part}" data-factor="${f}" aria-label="Cancel ${f}${wrong ? ", wrong" : ""}">${text}</button>` : text;
     }).join("");
   };
   return frac(half("top"), half("bottom"));
@@ -633,79 +689,95 @@ function drawQuestion() {
   if (screen.view === "split") return drawSplit(q);
   const rows = data.answers.filter((a) => a.question === q.id);
   const choices = (screen.order || rows.map((_, i) => i)).map((i) => rows[i]);   // shuffled once, when the question arrived
-  const isNumber = q.type === "number", view = screen.view, redo = screen.redo;
+  const isNumber = q.type === "number", { view, redo } = screen;
   const whole = isNumber ? ["top", "bottom"].filter((part) => !factors(q, part)) : [];
   const cut = screen.sum?.cut, half = whole.length === 1 && screen.sum;
+  const finished = view === "right" || view === "working", wrongBox = screen.bad.includes("box");
+  const said = screen.picked === "none" ? "nothing" : isNumber && screen.picked !== null ? short(Number(screen.picked)) : "";
 
-  const asking = isNumber
-    ? `<form id="form" class="ask">${numberBox("5 or 1/2")}<button type="button" id="none">It doesn’t go to anything</button>${pad(KEYS)}</form>`
-    : `<div class="options">${choices.map((c, i) => `<button type="button" data-i="${i}">${esc(c.answer)}</button>`).join("")}</div>`;
+  // The answer belongs to the maths, so it's typed, marked and finished right after the arrow.
+  const slot = !isNumber ? ""
+    : view === "ask" ? `<span class="slot"><span aria-hidden="true">→</span><span class="cell ${wrongBox ? "bad" : ""}">${numberBox("5 or 1/2")}</span></span>`
+    : view === "redo" ? `<span class="slot"><span aria-hidden="true">→</span><span class="cell bad"><span class="given ${said === "nothing" ? "word" : ""}">${said}</span></span></span>`
+    : view === "right" ? `<span class="slot done"><span aria-hidden="true">→</span> <b>${said}</b><span class="mark" aria-hidden="true">✓</span></span>` : "";
+  const option = (c, i) => {
+    const wrong = screen.tried.includes(c.answer), right = view === "right" && c.right;
+    return `<button type="button" data-i="${i}" class="${wrong ? "bad" : right ? "good" : ""}" ${wrong || finished ? "disabled" : ""}>${esc(c.answer)}${wrong ? `<span class="unseen">, wrong</span>` : right ? `<span class="unseen">, right</span>` : ""}</button>`;
+  };
+  const under = !isNumber ? `<div class="options">${choices.map(option).join("")}</div>`
+    : view === "ask" ? `<div class="answer"><button type="button" id="none" class="${screen.bad.includes("none") ? "bad" : ""}">It doesn’t go to anything</button>${pad(KEYS)}</div>` : "";
 
-  function hint() {
-    const row = findAnswer(q, screen.picked), last = record.attempts.findLast((a) => a.question === q.id);
-    const points_to = last.points_to, gap = data.concepts.find((c) => c.id === points_to);
-    const said = screen.picked === "none" ? "It doesn’t go to anything" : isNumber ? short(Number(screen.picked)) : screen.picked;
-    const words = cut ? `The split and the cancelling are right, so it’s the last step. Put ${q.at} in place of x in what’s left.` : row.hint;
-    return `<div id="say" class="say miss"><p class="small">You said: ${esc(said)}</p><p><b>Not quite.</b> ${esc(words)}</p>
-      ${gap && gap.id !== CONCEPT ? `<p class="small">The gap may be in: ${esc(gap.name)} (${esc(gap.id)})</p>` : ""}</div>`;
-  }
-  const under = {
-    ask: () => asking,
-    work: () => "",
-    hint,
-    right: () => `<div id="say" class="say"><p><b>Right.</b> ${esc(q.working)}</p></div>`,
-    working: () => `<div id="say" class="say"><p>${esc(q.working)}</p><p class="small">You’ll get this one again, without the working.</p></div>`,
-  }[view]();
+  const card = view === "right" ? { kind: "right", lead: "Right.", text: q.working }
+    : view === "working" ? { kind: "plain", text: q.working, small: "You’ll get this one again, without the working." } : screen.card;
   // Help comes one step at a time: the idea after a first miss, the working after a second.
-  const help = view === "work" ? (redo ? "" : "Type the answer") : view !== "hint" ? "" : missesInARow(q) >= 2 ? "Show me the working" : "See the idea again";
+  const missed = view === "redo" || (view === "ask" && screen.card);
+  const help = view === "work" ? (redo ? "" : "Type the answer") : !missed ? "" : missesInARow(q) >= 2 ? "Show me the working" : "See the idea again";
 
-  // One line under the fraction says what can be done to it now.
-  const words = !isNumber || view === "right" || view === "working" ? ""
-    : cut ? (view === "ask" ? `Now work out what’s left near x = ${q.at}.` : "")
-    : view === "hint" ? "Do it in steps, to see which one breaks."
-    : view === "work" ? screen.note || (!whole.length ? "Now tap the bracket that cancels." : half ? `Now split ${q[whole[0]]} too.` : `Tap ${whole.length === 1 ? q[whole[0]] : "a part"} to split it.`)
+  // One line under the fraction says what can be done to it now. A message about a miss takes its place.
+  const words = !isNumber || finished || (screen.card && screen.card.kind !== "hint" && view !== "redo") ? ""
+    : cut ? `Now work out what’s left near x = ${q.at}.`
+    : view === "redo" ? "Do it in steps, to see which one breaks."
+    : view === "work" ? (!whole.length ? "Now tap the bracket that cancels." : half ? `Now split ${q[whole[0]]} too.` : `Tap ${whole.length === 1 ? q[whole[0]] : "a part"} to split it.`)
     : !whole.length ? "Tap what cancels, or type the answer."
     : half && screen.given ? `You’ve already split ${q[whole[0] === "top" ? "bottom" : "top"]}. Split ${q[whole[0]]} too, or type the answer.`
     : `${half ? "Split" : "Tap"} ${whole.length === 1 ? q[whole[0]] : "a part"} ${half ? "too" : "to split it"}, or type the answer.`;
 
+  const mainButton = isNumber || finished ? { ask: "Check", redo: "Do it in steps", work: "" }[view] ?? "Next" : null;   // options are their own buttons
   main.innerHTML = `
     <div class="goal">${screen.review && view === "ask" ? `<p class="small">Quick check, to see if it stuck</p>` : ""}<h1>${esc(q.ask)}</h1></div>
-    <div class="field ${isNumber ? "idea sums" : ""}"><div class="maths" id="sum">${isNumber ? sumHtml(q, view !== "right" && view !== "working") : frac(letters(q.top), letters(q.bottom))}</div>${words ? `<p id="words" class="${screen.note && view === "work" ? "off" : ""}">${letters(words)}</p>` : ""}</div>
+    <div class="field idea sums"><div class="maths line" id="sum">${isNumber ? sumHtml(q, !finished) : frac(letters(q.top), letters(q.bottom))}${slot}</div>
+      ${cardHtml(card)}${words ? `<p id="words">${letters(words)}</p>` : ""}</div>
     ${under ? `<div class="act">${under}</div>` : ""}
-    ${view === "ask" && !isNumber ? "" : bar({ ask: "Check", hint: redo ? "Do it in steps" : "Try again", work: "" }[view] ?? "Next", help)}`;
+    ${mainButton !== null ? bar(mainButton, help) : help ? `<div class="bar"><button type="button" id="second">${help}</button></div>` : ""}`;
 
   function check(answer) {
     if (answer === null) return;
-    const right = saveAttempt(q, answer).right;
-    change({ view: right ? "right" : "hint", picked: answer, draft: "", redo: !right && isNumber && !cut });
+    const row = saveAttempt(q, answer);
+    if (row.right) return change({ view: "right", picked: answer, draft: "", card: null, bad: [], redo: false });
+    const points_to = record.attempts.at(-1).points_to;
+    const small = !points_to || points_to === CONCEPT ? "" : points_to === "P2" ? "This looks like a factoring slip, not a limits one." : `This is about: ${data.concepts.find((c) => c.id === points_to).name}.`;
+    if (!isNumber) return change({ picked: answer, tried: [...screen.tried, answer], card: miss("Not quite.", row.hint, small) });
+    if (!cut) return change({ view: "redo", picked: answer, draft: "", bad: [], redo: true, card: miss("Not quite.", row.hint, small) });
+    change({ picked: answer, bad: [answer === "none" ? "none" : "box"], card: miss("Not quite.", `Your steps are right. Now put ${q.at} in place of x in what’s left.`) });
   }
 
   main.querySelectorAll("[data-split]").forEach((b) => { b.onclick = () => openSplit(b.dataset.split); });
   main.querySelectorAll("[data-factor]").forEach((b) => { b.onclick = () => tapFactor(q, b.dataset.factor, b.dataset.part); });
-  if (words) main.querySelectorAll(".tap").forEach((b) => b.setAttribute("aria-describedby", "words"));
+  main.querySelectorAll(".options button").forEach((b) => { b.onclick = () => check(choices[b.dataset.i].answer); });
+  main.querySelectorAll(".tap").forEach((b) => b.setAttribute("aria-describedby", $("say") ? "say" : "words"));
+  if (help) $("second").onclick = () => help === "Show me the working" ? change({ view: "working", card: null, bad: [] })
+    : help === "Type the answer" ? change({ view: "ask", card: null, bad: [] }) : show("idea", null, { from: q.id, card: screen.card });
 
-  if (view === "work") {
-    $("next").classList.add("quiet");
-    if (help) $("second").onclick = () => change({ view: "ask", note: "" });
-  } else if (view !== "ask") {
-    $("next").setAttribute("aria-describedby", "say");   // a screen reader reads the hint with the button
-    $("next").onclick = () => view !== "hint" ? goOn(q.id) : !redo ? show("question", q) : whole.length === 1 ? openSplit(whole[0]) : change({ view: "work", note: "" });
-    if (help) $("second").onclick = () => help === "Show me the working" ? change({ view: "working" }) : show("idea", null, { from: q.id });
+  if (view === "work") $("next").classList.add("quiet");
+  else if (view !== "ask") {
+    if ($("say")) $("next").setAttribute("aria-describedby", "say");     // a screen reader reads the message with the button
+    $("next").onclick = () => finished ? goOn(q.id) : whole.length === 1 ? openSplit(whole[0]) : change({ view: "work", card: asHint(screen.card) });
   } else if (isNumber) {
-    wireNumber();
+    const box = $("box");
+    wireNumber(() => { screen.bad = []; box.parentElement.classList.remove("bad"); $("none").classList.remove("bad"); coolCard(); }, () => screen.bad.includes("box"));
     $("none").onclick = () => check("none");
-    $("next").onclick = () => check(readNumber($("box").value));
-    $("form").onsubmit = (e) => { e.preventDefault(); check(readNumber($("box").value)); };
-    $("box").setAttribute("aria-label", q.ask);
-    if (!onPhone()) $("box").focus({ preventScroll: true });
-  } else {
-    main.querySelectorAll(".options button").forEach((b) => { b.onclick = () => check(choices[b.dataset.i].answer); });
+    $("next").onclick = () => check(readNumber(box.value));
+    box.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); if (!$("next").disabled) check(readNumber(box.value)); } };
+    box.setAttribute("aria-label", q.ask);
+    if ($("say")) box.setAttribute("aria-describedby", "say");
+    if (!onPhone()) box.focus({ preventScroll: true });
   }
+  fitMaths();
+  onResize(main.querySelector(".field"), fitMaths);
 }
 
 
 // ---------- Splitting one part into brackets ----------
 // The page does the writing and multiplies out. The student finds the numbers.
+
+// A blank always shows its sign, so a typed 4 reads "+4" and never "x times 4". A sign typed after the digits flips it.
+function withSign(text, before) {
+  const t = text.replace(/-/g, "−").replace(/[^0-9+−]/g, ""), digits = t.replace(/[+−]/g, "").slice(0, 2);
+  const signs = t.replace(/\d/g, ""), old = /^[+−]/.test(before) ? before[0] : "";
+  if (!digits && signs === "+" && before.length > 1) return "";          // the last digit was deleted, and the + came with it
+  const sign = signs.length > 1 && old ? signs.replace(old, "")[0] : signs[0];
+  return (sign ?? (digits ? "+" : "")) + digits;
+}
 
 // Reviews on a later day don't give the bracket shape: once it's been answered right on an earlier day, they write it.
 const writesAlone = (q) => record.attempts.some((a) => a.question === q.id && a.right && a.day < today());
@@ -718,8 +790,8 @@ function drawSplit(q) {
   const values = Array.from({ length: count }, (_, i) => screen.blanks[i] || ""), locked = Array.from({ length: count }, (_, i) => Boolean(screen.locked[i]));
   const isMiddle = (i) => pieces[i + 1].startsWith("x");                 // the number in front of an x
   // After a wrong number, stay on it. The next key replaces it.
-  const wrong = turn.find((i) => i === screen.at && !locked[i]);
-  let active = wrong ?? turn.find((i) => !locked[i] && !values[i]) ?? turn.find((i) => !locked[i]), fresh = wrong !== undefined;
+  const isBad = (i) => screen.bad.includes(i) && !locked[i], wrong = turn.find(isBad);
+  let active = wrong ?? turn.find((i) => !locked[i] && !values[i]) ?? turn.find((i) => !locked[i]), fresh = wrong !== undefined, untouched = fresh;
 
   // What a blank holds as a number. Null while it isn't one yet.
   const number = (i) => {
@@ -753,27 +825,36 @@ function drawSplit(q) {
   // While the steps are being redone they can't be skipped, so the way out is the working.
   const second = alone && misses ? "Show me the shape" : !screen.redo ? "Type the answer" : misses ? "Show me the working" : "";
 
+  const blank = (i, extra, label) => `<span class="cell ${isBad(i) ? "bad" : ""}"><input class="blank ${extra}" data-b="${i}" aria-label="${label}"></span>`;
+  const brackets = alone ? blank(0, "free", `${q[screen.part]} as brackets`)
+    : `<span class="br">${pieces.map((t, i) => letters(t) + (i === count ? "" : locked[i] ? `<b>${signed(number(i))}</b>` : blank(i, "", `blank ${i + 1} of ${count}`))).join("").replaceAll(")(", `)</span><span class="br">(`)}</span>`;
+  const card = screen.card;
   main.innerHTML = `
     <div class="goal"><h1>Split ${letters(q[screen.part])} into brackets</h1></div>
-    <div class="field idea sums"><div class="maths split" id="sum"><div>${letters(q[screen.part])} =</div><div>${alone
-      ? `<input class="blank free" data-b="0" aria-label="${q[screen.part]} as brackets">`
-      : pieces.map((t, i) => letters(t) + (i === count ? "" : locked[i] ? `<b>${signed(number(i))}</b>` : `<input class="blank" data-b="${i}" aria-label="blank ${i + 1} of ${count}">`)).join("")}</div>
-      <div id="sofar" class="small-maths" aria-live="polite"></div></div>
-      <p id="words" class="${screen.note.startsWith("Yes") ? "" : screen.note ? "off" : ""}">${letters(screen.note || start)}</p>
-      ${misses >= 2 ? `<p class="small">This is factoring (${esc(row.points_to)}), not limits.</p>` : ""}</div>
+    <div class="field idea sums"><div class="maths split" id="sum"><div>${letters(q[screen.part])} =</div><div class="brs ${oneByOne ? "stack" : ""}">${brackets}</div>
+      ${oneByOne || alone ? `<div id="sofar" class="small-maths" aria-live="polite"></div>` : ""}</div>
+      ${card?.kind === "yes" ? `<p id="words"><b class="yes">✓ Yes.</b> ${card.text}</p>` : card ? cardHtml(card) : `<p id="words">${letters(start)}</p>`}</div>
     <div class="act">${pad(alone ? BRACKET_KEYS : BLANK_KEYS)}</div>
     ${bar("Check", second)}`;
 
   const box = (i) => main.querySelector(`[data-b="${i}"]`);
   function refresh() {
     main.querySelectorAll(".blank").forEach((b) => { const on = Number(b.dataset.b) === active; b.classList.toggle("on", on); b.classList.toggle("picked", on && fresh && onPhone()); });
-    const brackets = oneByOne || alone ? soFar() : null;
-    $("sofar").innerHTML = brackets && (oneByOne || brackets.length > 1) ? `so far: ${letters(writePoly(multiply(brackets)))}` : "";
+    const made = oneByOne || alone ? soFar() : null;
+    if ($("sofar")) $("sofar").innerHTML = made && (oneByOne || made.length > 1) ? `so far: ${letters(writePoly(multiply(made)))}` : "";
     $("next").textContent = typed() ? "Check" : alone ? "Show me the shape" : "Give me a hint";
-    $("next").disabled = typed() && !ready();
+    $("next").disabled = typed() && (!ready() || untouched);              // the same wrong numbers can’t be checked twice
   }
-  const keep = (extra) => change({ blanks: values, locked, at: null, ...extra });
+  const keep = (extra) => change({ blanks: values, locked, bad: [], card: null, ...extra });
   const nextBlank = () => { fresh = false; const open = turn.filter((i) => !locked[i]); active = open[(open.indexOf(active) + 1) % open.length]; refresh(); if (!onPhone()) box(active).focus(); };
+
+  // From the second slip on, it says which skill this is. The record already knows it as P2.
+  const notLimits = () => splitMisses(q, screen.part) >= 2 ? "This part is factoring, not limits." : "";
+  // Which of the two numbers to mark. If one of them fits a right split, only the other is wrong.
+  function wrongOnes() {
+    const ways = waysToFill(target), fits = (i) => ways.some((way) => way[i] === number(i));
+    return fits(0) ? [1] : fits(1) ? [0] : [0, 1];
+  }
 
   // Multiplies the brackets out and compares. This is the only test of a whole split.
   function judge(brackets) {
@@ -781,16 +862,16 @@ function drawSplit(q) {
     saveStep(q, `split ${screen.part}`, entered, right, row.points_to);
     if (!right) {
       const more = !alone && splitMisses(q, screen.part) >= 2 ? ` ${hintFor(0)}` : "";
-      return keep({ note: `${entered} gives ${writePoly(made)}, not ${q[screen.part]}.${more}`, at: alone ? null : turn[0] });
+      return keep({ card: miss("Not quite.", `${entered} gives ${writePoly(made)}, not ${q[screen.part]}.${more}`, notLimits()), bad: alone ? [0] : wrongOnes() });
     }
-    change({ sum: { ...screen.sum, [screen.part]: tidy(brackets) }, at: null, view: "work", part: null, blanks: [], locked: [], shape: false, note: "" });
+    change({ sum: { ...screen.sum, [screen.part]: tidy(brackets) }, bad: [], card: null, view: "work", part: null, blanks: [], locked: [], shape: false });
   }
 
   function check() {
     if (alone) {
       const brackets = readBrackets(values[0]);
-      if (!brackets) return keep({ note: "Write it as brackets multiplied, like (x + 1)(x + 5)." });
-      if (brackets.filter((b) => degree(b) > 0).length < 2) return keep({ note: "That isn’t split yet. It needs two brackets with an x in each." });
+      if (!brackets) return keep({ card: hint("Write it as brackets multiplied, like (x + 1)(x + 5).") });
+      if (brackets.filter((b) => degree(b) > 0).length < 2) return keep({ card: hint("That isn’t split yet. It needs two brackets with an x in each.") });
       return judge(brackets);
     }
     if (!oneByOne) return judge(readBrackets(filled()));
@@ -799,23 +880,27 @@ function drawSplit(q) {
       if (locked[i] || !values[i]) continue;
       if (waysToFill(target).some((way) => way[i] === number(i) && way.every((n, k) => !locked[k] || n === number(k)))) { locked[i] = true; continue; }
       saveStep(q, `split ${screen.part}, number ${i + 1}`, plain(number(i)), false, row.points_to);
-      return keep({ note: `${plain(number(i))} doesn’t work. ${hintFor(i)}`, at: i });
+      return keep({ card: miss(`${plain(number(i))} doesn’t work.`, hintFor(i), notLimits()), bad: [i] });
     }
     const left = turn.find((i) => !locked[i]);
     if (left === undefined) return judge(readBrackets(filled()));
-    keep({ note: left === count - 1 ? "Yes. Next, the last number." : left === 0 ? "Yes. Next, the first bracket." : "Yes. Now the middle one." });
+    keep({ card: { kind: "yes", text: left === count - 1 ? "Next, the last number." : left === 0 ? "Next, the first bracket." : "Now the middle one." } });
   }
 
   main.querySelectorAll(".blank").forEach((b) => {
     const i = Number(b.dataset.b);
     b.inputMode = onPhone() ? "none" : "text";
     b.autocomplete = "off";
-    b.setAttribute("aria-describedby", "words");
+    b.setAttribute("aria-describedby", $("say") ? "say" : "words");
     b.value = values[i];
     b.onfocus = b.onclick = () => { active = i; fresh = false; refresh(); };
     b.oninput = () => {
-      b.value = alone ? b.value.replace(/-/g, "−").replace(/\^2/g, "²").slice(0, 24) : b.value.replace(/-/g, "−").replace(/[^0-9+−]/g, "").slice(0, 3);
+      b.value = alone ? b.value.replace(/-/g, "−").replace(/\^2/g, "²").slice(0, 24) : withSign(b.value, values[i]);
       values[i] = b.value;
+      screen.bad = screen.bad.filter((k) => k !== i);
+      b.parentElement.classList.remove("bad");
+      coolCard();
+      untouched = false;
       screen.blanks = values;
       fresh = false;
       refresh();
@@ -823,10 +908,12 @@ function drawSplit(q) {
     b.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); typed() && ready() ? check() : nextBlank(); } };
   });
   wirePad(() => box(active), alone ? 24 : 3, nextBlank, () => fresh);
-  const giveShape = () => change({ shape: true, blanks: [], locked: [], note: "", at: null });
-  $("next").onclick = () => typed() ? check() : alone ? giveShape() : keep({ note: hintFor(active) });
-  if (second) $("second").onclick = () => second === "Show me the shape" ? giveShape() : change({ view: second === "Show me the working" ? "working" : "ask", note: "", at: null });
+  const giveShape = () => change({ shape: true, blanks: [], locked: [], card: null, bad: [] });
+  $("next").onclick = () => typed() ? check() : alone ? giveShape() : keep({ card: hint(hintFor(active)) });
+  if (second) $("second").onclick = () => second === "Show me the shape" ? giveShape() : change({ view: second === "Show me the working" ? "working" : "ask", card: null, bad: [] });
   refresh();
+  fitMaths();
+  onResize(main.querySelector(".field"), fitMaths);
 }
 
 
@@ -900,6 +987,7 @@ WHERE "from" = '8' AND kind = 'requires';</pre>
     <p>Each answer you give adds a row. The state isn’t stored: it’s worked out from these rows every time, like a view. Right now it says <b>${NAMES[now.state]}</b>.</p>
     ${table(attempts, ["day", "question", "answer", "right", "points_to", "counts"])}
     <p>The state skips rows where <code>counts</code> is false, like adding <code>WHERE counts</code>. An empty <code>points_to</code> on a wrong answer means no step has broken.</p>
+    <p>Part-way through, the bottom of the page counts what’s right instead. It only says Struggling while your last answer was the miss.</p>
     <p>When you split or cancel inside a question, each step goes in a second table. Checking the same wrong thing twice adds one row.</p>
     ${table(steps, ["day", "question", "step", "entered", "right", "points_to"])}
     ${table([
