@@ -30,7 +30,7 @@ frame.style.width = w + "px";
 frame.style.height = h + "px";
 document.getElementById("size").textContent = w + " × " + h;
 frame.onload = () => { if (["light", "dark"].includes(ask.get("theme"))) frame.contentDocument.documentElement.dataset.theme = ask.get("theme"); };
-frame.src = "./?phone";
+frame.src = "./?phone&now=" + Date.now();   // a new address each time, so the browser never shows an old copy
 </script>
 </body>
 </html>
