@@ -121,7 +121,7 @@ s.now{animation:fade .5s both}s.now::after{animation:strike .35s both ease-out}
 @keyframes strike{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 .split{display:grid;gap:.12em;justify-items:center}
 .split b{font-weight:600;color:var(--good)}
-.brs{display:flex;justify-content:center}
+.brs{display:flex;justify-content:center;align-items:baseline}
 .blank{width:2.15em;height:1.55em;margin:0 .1em;padding:0;text-align:center;font:600 .76em "Instrument Sans",system-ui,sans-serif;vertical-align:.06em;border:2px solid var(--fieldink);border-radius:.25em;background:var(--bg);color:var(--ink)}
 .blank.on{border-color:var(--point);box-shadow:0 0 0 3px var(--point)}
 .picked{background:color-mix(in srgb,var(--point) 28%,var(--bg))}   /* looks selected: the next key replaces it */
@@ -141,7 +141,7 @@ p{margin:0 0 14px;max-width:62ch}
 .maths{font-family:"STIX Two Text",Georgia,serif;font-weight:500;font-size:clamp(28px,7vw,46px);line-height:1.15}
 .frac{display:inline-grid;vertical-align:middle;text-align:center;justify-items:center}
 .frac>span{padding:0 .25em;white-space:nowrap}
-.frac>span:first-child{justify-self:stretch;border-bottom:.05em solid var(--fieldink);padding-bottom:.06em}
+.frac>span:first-child{justify-self:stretch;border-bottom:max(2px,.05em) solid var(--fieldink);padding-bottom:.06em}
 .frac>span:last-child{padding-top:.1em}
 
 button,input{font:inherit;color:inherit}
@@ -189,6 +189,6 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 
   <a id="flip" href="#how">How this works</a>
 </footer>
 <!-- change the number with each new version, so a browser never mixes an old app.js with a new page -->
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

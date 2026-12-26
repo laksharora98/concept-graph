@@ -169,7 +169,7 @@ function missesInARow(question) {
 const main = document.getElementById("main");
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const letters = (t) => esc(t).replace(/x ([−+=]) (?=\d)/g, "x\u00a0$1\u00a0").replace(/(^|[^&#\w])x(?![a-z])/g, "$1<i>x</i>");   // x in italics, as in a textbook, and x − 2 never split over two lines
+const letters = (t) => esc(t).replace(/x ([−+=]) (?=\d)/g, "x\u00a0$1\u00a0").replace(/(^|[^&#A-Za-z_])x(?![a-z])/g, "$1<i>x</i>");   // x in italics, as in a textbook, and x − 2 never split over two lines
 const frac = (top, bottom) => `<span class="frac"><span>${top}</span><span>${bottom}</span></span>`;
 
 // The footer. Part-way through it counts what's right, and it only says "Struggling" while the last answer was
