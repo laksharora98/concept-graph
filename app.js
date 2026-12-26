@@ -386,7 +386,7 @@ function drawHook() {
     <div class="field plot"><div class="readout maths"><span id="rx"></span><span id="ry"></span></div><svg id="graph" role="img"></svg></div>
     <div class="act steady" aria-live="polite">
       <div id="drag"><p id="text"></p><input id="slide" type="range" min="0.5" max="6" step="0.01" aria-label="Move the point"></div>
-      <form id="ask" class="ask"><label for="box">What should y be at x = 3?</label>${numberBox("y")}${pad(KEYS)}</form>
+      <form id="ask" class="ask"><label for="box">What should y be at x&nbsp;=&nbsp;3?</label>${numberBox("y")}${pad(KEYS)}</form>
       <div id="tell"></div>
     </div>
     ${bar("")}`;
