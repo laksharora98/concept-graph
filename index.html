@@ -85,7 +85,7 @@ h1.side .maths{flex:none;font-size:1em;white-space:nowrap}
 button.good{border-color:var(--good);box-shadow:0 0 0 2px var(--good);background:var(--goodbg);color:var(--good)}
 .cell.bad::after,button.bad::after,button.good::after{content:"✕";position:absolute;top:-11px;right:-9px;width:22px;height:22px;border-radius:50%;background:var(--miss);color:var(--bg);font:700 13px/22px "Instrument Sans",system-ui,sans-serif;text-align:center}
 button.good::after{content:"✓";background:var(--good)}
-.tap,.options button,#none{position:relative}
+.tap,.options button,#none{position:relative}.options button{text-wrap:pretty}
 
 .bar{display:flex;gap:10px;padding:4px 16px 10px}
 .bar button{min-height:50px;padding:6px 14px;line-height:1.2}
@@ -191,6 +191,6 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 
   <a id="flip" href="#how">How this works</a>
 </footer>
 <!-- change the number with each new version, so a browser never mixes an old app.js with a new page -->
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

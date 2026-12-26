@@ -177,7 +177,7 @@ const frac = (top, bottom) => `<span class="frac"><span>${top}</span><span>${bot
 let shownState = null;
 function showState() {
   const now = currentState(), done = now.right.size, total = questionsHere().length, last = record.attempts.at(-1);
-  const going = last && (now.state === "not_seen" || (now.state === "struggling" && last.right));
+  const going = last && (now.state === "not_seen" || (now.state === "struggling" && (last.right || last.counts === false)));
   const text = going ? `${done} of ${total} right` : now.state === "struggling" ? `Struggling, ${done} of ${total} right` : NAMES[now.state];
   $("state").textContent = text;
   $("state").dataset.s = going ? "going" : now.state;
@@ -988,7 +988,7 @@ WHERE "from" = '8' AND kind = 'requires';</pre>
     <p>Each answer you give adds a row. The state isn’t stored: it’s worked out from these rows every time, like a view. Right now it says <b>${NAMES[now.state]}</b>.</p>
     ${table(attempts, ["day", "question", "answer", "right", "points_to", "counts"])}
     <p>The state skips rows where <code>counts</code> is false, like adding <code>WHERE counts</code>. An empty <code>points_to</code> on a wrong answer means no step has broken.</p>
-    <p>Part-way through, the bottom of the page counts what’s right instead. It only says Struggling while your last answer was the miss.</p>
+    <p>Part-way through, the bottom of the page counts what’s right instead. It only says Struggling while your last answer is a miss that counts.</p>
     <p>When you split or cancel inside a question, each step goes in a second table. Checking the same wrong thing twice adds one row.</p>
     ${table(steps, ["day", "question", "step", "entered", "right", "points_to"])}
     ${table([
