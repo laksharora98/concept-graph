@@ -724,7 +724,7 @@ function drawQuestion() {
 
   const mainButton = isNumber || finished ? { ask: "Check", redo: "Do it in steps", work: "" }[view] ?? "Next" : null;   // options are their own buttons
   main.innerHTML = `
-    <div class="goal">${screen.review ? `<p class="small">Quick check, to see if it stuck</p>` : ""}<h1>${esc(q.ask)}</h1></div>
+    <div class="goal">${screen.review ? `<p class="small">Quick check, to see if it stuck</p>` : ""}<h1>${letters(q.ask)}</h1></div>
     <div class="field idea sums"><div class="maths line" id="sum">${isNumber ? sumHtml(q, !finished) : frac(letters(q.top), letters(q.bottom))}${slot}</div>
       ${cardHtml(card)}${words ? `<p id="words">${letters(words)}</p>` : ""}</div>
     ${under ? `<div class="act">${under}</div>` : ""}

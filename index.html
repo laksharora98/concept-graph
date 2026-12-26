@@ -109,6 +109,7 @@ button.good::after{content:"✓";background:var(--good)}
 .line{display:flex;align-items:center;justify-content:center;gap:.3em}
 .slot{display:inline-flex;align-items:center;gap:.3em;min-width:3.8em}   /* one width, so the fraction beside it never moves */
 .slot #box,.given{display:block;width:3.3em;height:1.6em;padding:0 .2em;text-align:center;font:600 .74em/1.5 "Instrument Sans",system-ui,sans-serif;border:2px solid var(--point);border-radius:.25em;background:var(--bg);color:var(--ink)}
+.slot>span:first-child{transform:translateY(-.12em)}
 .given.word{font-size:.5em;width:4.9em}
 .done b{color:var(--good);font-weight:700;animation:land .4s both cubic-bezier(.3,1.6,.6,1)}
 .done .mark{color:var(--good);font:700 .6em/1 "Instrument Sans",system-ui,sans-serif;animation:land .4s .12s both cubic-bezier(.3,1.6,.6,1)}
@@ -189,6 +190,6 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 
   <a id="flip" href="#how">How this works</a>
 </footer>
 <!-- change the number with each new version, so a browser never mixes an old app.js with a new page -->
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
