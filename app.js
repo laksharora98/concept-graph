@@ -847,7 +847,13 @@ function drawSplit(q) {
     $("next").disabled = typed() && (!ready() || untouched);              // the same wrong numbers can’t be checked twice
   }
   const keep = (extra) => change({ blanks: values, locked, bad: [], card: null, ...extra });
-  const nextBlank = () => { fresh = false; const open = turn.filter((i) => !locked[i]); active = open[(open.indexOf(active) + 1) % open.length]; refresh(); if (!onPhone()) box(active).focus(); };
+  // Moving to a number that is still marked wrong makes it ready to be typed over, like the first one.
+  const moveTo = (i) => { active = i; fresh = !alone && isBad(i); refresh(); };
+  const nextBlank = () => {
+    const open = turn.filter((i) => !locked[i]);
+    moveTo(open[(open.indexOf(active) + 1) % open.length]);
+    if (!onPhone()) { box(active).focus(); if (fresh) box(active).select(); }
+  };
 
   // From the second slip on, it says which skill this is. The record already knows it as P2.
   const notLimits = () => splitMisses(q, screen.part) >= 2 ? "This part is factorising, not limits." : "";
@@ -894,7 +900,7 @@ function drawSplit(q) {
     b.autocomplete = "off";
     b.setAttribute("aria-describedby", $("say") ? "say" : "words");
     b.value = values[i];
-    b.onfocus = b.onclick = () => { active = i; fresh = false; refresh(); };
+    b.onfocus = b.onclick = () => moveTo(i);
     b.oninput = () => {
       b.value = alone ? b.value.replace(/-/g, "−").replace(/\^2/g, "²").slice(0, 24) : withSign(b.value, values[i]);
       values[i] = b.value;
