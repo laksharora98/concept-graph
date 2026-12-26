@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Factorising a 0/0 limit</title>
+<meta name="claude:search" content="A short interactive maths lesson on limits of the 0/0 form, solved by factorising. The learner drags a point to draw the graph of a function until something odd happens, taps through the cancelling, then answers three questions, splitting and cancelling on the page, with hints aimed at each mistake. A learner state (not seen, struggling, learned, solid, fading) changes on screen. Yellow and white, one thing at a time. Also a page explaining how it works using SQL tables. Concept Graph prototype, Brilliant-style lesson.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,500;1,500&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#17171b);--ink:light-dark(#1a1a20,#f3f1ea);--soft:light-dark(#5b5b66,#b3b1ab);
+  --line:light-dark(#d9d9df,#3b3b43);--field:light-dark(#ffd83d,#4a3b00);--fieldink:light-dark(#1a1a20,#ffe98a);
+  --point:light-dark(#2438d6,#a9b4ff);--btn:light-dark(#2438d6,#a9b4ff);--btnink:light-dark(#ffffff,#12121a);
+  --miss:light-dark(#b8300a,#ff9d7a);--misbg:light-dark(#fff0ea,#3a1d12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);
+  font:17px/1.45 "Instrument Sans",system-ui,sans-serif;overflow:hidden}
+@supports(height:100dvh){body{height:100dvh}}
+/* main is exactly the space above the footer. Lesson screens fit it; it only scrolls if they can't
+   (very large text, a very short window) and on "How this works". */
+main{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;outline:none}
+
+/* a lesson screen, top to bottom: goal, field, act, bar */
+.goal,.act,.bar{flex:none;width:min(620px,100%);margin:0 auto;padding:8px 16px}
+.field{flex:1 1 0;min-height:96px;background:var(--field);color:var(--fieldink);display:grid;place-items:center;padding:8px 16px;position:relative}
+.field svg{width:100%;height:100%;touch-action:pan-y}
+.field text{font:500 16px "Instrument Sans",system-ui,sans-serif;fill:var(--fieldink)}
+.axes text{font-size:14px;stroke:none}
+.field .ask{font-size:28px;font-weight:700}
+h1{font-size:clamp(21px,5.4vw,28px);line-height:1.22;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1.side{display:flex;align-items:center;gap:4px 14px}
+h1.side .maths{flex:none;font-size:1em;white-space:nowrap}
+
+.plot{min-height:132px;padding:0;display:flex;flex-direction:column}
+.plot svg{flex:1 1 0;min-height:0;cursor:grab;touch-action:none}
+.readout{flex:none;padding-top:5px;display:flex;justify-content:center;gap:20px;font-variant-numeric:lining-nums tabular-nums}
+.plot .readout{font-size:27px;line-height:1.15}
+.readout span{width:4.8em;white-space:nowrap}
+/* the surprise: the point flickers, the gap opens, the point drops through */
+.gap,.point{transform-box:fill-box;transform-origin:center}
+.opening{animation:open .45s .35s both cubic-bezier(.3,1.6,.6,1)}
+.falling{animation:fall 1.4s both}
+@keyframes open{from{transform:scale(0)}}
+@keyframes fall{0%,12%,24%{opacity:1}6%,18%,30%{opacity:.15}36%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.5,0,.9,.5)}
+  85%{opacity:1}100%{opacity:0;transform:translateY(var(--drop))}}
+
+/* screen 1 swaps what's in here, so it keeps one height and the graph doesn't jump */
+.steady{min-height:176px}
+.goal p{margin:0 0 2px}.act p{margin:0 0 6px}.act p:last-child{margin:0}
+.act .sum{font-size:28px;margin-bottom:8px}
+.act form,.act .options,#tell,.say,#words{animation:arrive .4s both ease-out}
+@keyframes arrive{from{opacity:0;transform:translateY(16px)}}
+.quiet{visibility:hidden}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.ask{display:grid;grid-template-columns:1fr 118px;gap:10px 12px;align-items:center}
+#form{grid-template-columns:118px 1fr}
+.ask label{font-size:clamp(21px,5.4vw,26px);font-weight:700;line-height:1.2}
+.ask input{width:100%;height:50px;border-radius:10px;border:2px solid var(--point);background:var(--bg);padding:4px 12px;font-size:22px;font-weight:600}
+.ask input::placeholder{color:var(--soft);font-weight:400;opacity:1;font-size:17px}
+#none{height:50px;padding:2px 10px;font-size:16px;line-height:1.2;font-weight:500}
+.pad{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;touch-action:manipulation}
+.pad button{min-height:46px;padding:0;font-size:21px;border-color:var(--soft);user-select:none}
+.pad button:active{background:var(--field);color:var(--fieldink)}
+.options{display:grid;gap:8px}
+.options button{text-align:left;font-weight:500;line-height:1.3;padding:7px 14px;border-color:var(--soft)}
+.say{padding:10px 14px;border-radius:10px;border:1.5px solid var(--point)}
+.say.miss{background:var(--misbg);border-color:var(--miss)}
+.say .small{line-height:1.35}
+
+.bar{display:flex;gap:10px;padding:4px 16px 10px}
+.bar button{min-height:50px;padding:6px 14px;line-height:1.2}
+.bar .go{flex:1 1 0}.bar #second{flex:0 1 auto;max-width:52%}
+.tall{flex-direction:column}.tall .go,.tall #second{flex:none;max-width:none}
+
+/* the idea: maths you can tap, with the words right under it */
+.idea{display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center}
+.idea #words{margin:0;max-width:34em;font-size:18px;text-wrap:pretty}
+.idea svg{flex:0 1 220px;min-height:90px}
+.idea .maths{font-size:clamp(27px,8vw,46px);white-space:nowrap}
+.tap{font:inherit;min-height:48px;padding:2px 9px;margin:4px 3px;background:var(--bg);color:var(--point);border:2.5px solid var(--point);border-radius:12px;box-shadow:0 3px 0 var(--point)}
+.tap:active{transform:translateY(3px);box-shadow:none}
+.tap{animation:nudge 1.6s 1s 2}
+@keyframes nudge{30%{transform:translateY(-4px)}60%{transform:none}}
+
+/* splitting and cancelling inside a question */
+.sums{gap:9px}
+.sums .maths{font-size:clamp(25px,7.2vw,42px)}
+.sums #words{font-size:17px;line-height:1.4}
+.sums .tap{min-height:44px;margin:2px;padding:0 7px}
+.sums .frac>span:first-child{padding-bottom:4px}.sums .frac>span:last-child{padding-top:3px}
+.off{font-weight:500}
+.sums .small{margin:0;color:inherit}
+.split{display:grid;gap:6px;justify-items:center}
+.split b{font-weight:600;color:var(--point)}
+.blank{width:2.2em;height:44px;margin:0 3px;padding:0;text-align:center;font:600 21px "Instrument Sans",system-ui,sans-serif;vertical-align:middle;border:2px solid var(--fieldink);border-radius:9px;background:var(--bg);color:var(--ink)}
+.blank.on{border-color:var(--point);box-shadow:0 0 0 3px var(--point)}
+.free{width:min(320px,84vw)}
+.small-maths{font-size:20px;min-height:1.2em}
+.six{grid-template-columns:repeat(6,minmax(0,1fr))}.six button:last-child{grid-column:span 2}
+.words{width:min(620px,100%);margin:0 auto;padding:24px 20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+h2{font-size:21px;line-height:1.25;margin:40px 0 8px}
+p{margin:0 0 14px;max-width:62ch}
+.small{color:var(--soft);font-size:15px}
+
+.maths{font-family:"STIX Two Text",Georgia,serif;font-weight:500;font-size:clamp(28px,7vw,46px);line-height:1.15}
+.frac{display:inline-grid;vertical-align:middle;text-align:center}
+.frac>span{padding:0 .25em;white-space:nowrap}
+.frac>span:first-child{border-bottom:2px solid currentColor;padding-bottom:.1em}
+.frac>span:last-child{padding-top:.1em}
+s{text-decoration-thickness:2px}
+
+button,input{font:inherit;color:inherit}
+button{min-height:48px;padding:10px 20px;border-radius:10px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+button.go{background:var(--btn);border-color:var(--btn);color:var(--btnink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--point);outline-offset:2px}
+input[type=range]{display:block;width:100%;height:44px;accent-color:var(--point);margin:0}
+
+.path{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px;font-size:clamp(19px,4.6vw,28px);font-weight:600;list-style:none;margin:0;padding:0}
+.path li:not(:last-child)::after{content:"→";margin-left:12px;font-weight:400}
+.path li:last-child{background:var(--fieldink);color:var(--field);padding:6px 16px;border-radius:10px}
+
+footer{flex:none;border-top:1px solid var(--line);padding:0 16px;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;justify-content:space-between;font-size:15px}
+#state{display:flex;align-items:center;gap:9px;font-weight:600}
+#state::before{content:"";width:13px;height:13px;border-radius:50%;border:2.5px solid var(--soft)}
+#state[data-s=struggling]::before{border-color:var(--miss);background:var(--miss)}
+#state[data-s=learned]::before{border-color:var(--point);background:linear-gradient(90deg,var(--point) 50%,transparent 50%)}
+#state[data-s=solid]::before{border-color:var(--point);background:var(--point)}
+#state[data-s=fading]::before{border-color:var(--point);border-style:dotted}
+#state.changed{animation:pop .5s}
+@keyframes pop{40%{transform:scale(1.12)}}
+footer a{color:inherit;padding:9px 0;text-underline-offset:3px}
+
+.how{flex:none;width:min(820px,100%);margin:0 auto;padding:32px 20px 48px}
+.scroll{overflow-x:auto;margin:0 0 14px}
+table{border-collapse:collapse;font-size:15px;width:100%}
+th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600}
+pre{overflow-x:auto;margin:0 0 14px;padding:14px 16px;border-radius:10px;background:var(--field);color:var(--fieldink);font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 0;font-weight:600}
+/* a short frame gives up empty space, never text size */
+@media(max-height:530px){.goal,.act{padding-block:5px}.bar{padding-block:2px 6px}.field{min-height:84px}.plot{min-height:120px}footer a{padding-block:6px}.steady{min-height:170px}
+.goal .small{display:none}.pad button{min-height:42px}.sums .tap{min-height:40px}.say{padding-block:7px}}
+@media(max-height:480px){.goal:has(+ .field .split){display:none}.field:has(+ .act .miss) #words{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="main" tabindex="-1"><div class="words"><h1>Loading the lesson…</h1></div></main>
+<footer>
+  <span id="state" role="status">Not seen</span>
+  <a id="flip" href="#how">How this works</a>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

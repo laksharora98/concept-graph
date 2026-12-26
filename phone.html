@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone-size test frame</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+body{margin:0;padding:12px;background:#8b8b93;color:#111;font:15px/1.5 system-ui,sans-serif;display:flex;gap:16px;align-items:flex-start}
+iframe{flex:none;border:0;background:#fff}
+nav{display:grid;gap:8px}
+a{color:#111}
+</style>
+</head>
+<body>
+<!-- Shows the lesson at a phone's size with its number pad on. For testing only; the lesson doesn't need this file. -->
+<iframe id="phone" title="The lesson at phone size"></iframe>
+<nav>
+  <b id="size"></b>
+  <a href="?w=412&amp;h=915">412 × 915</a>
+  <a href="?w=360&amp;h=640">360 × 640</a>
+  <a href="?w=412&amp;h=915&amp;theme=dark">412 × 915, dark</a>
+  <a href="?w=360&amp;h=640&amp;theme=dark">360 × 640, dark</a>
+</nav>
+<script>
+const ask = new URLSearchParams(location.search), frame = document.getElementById("phone");
+const size = (name, normal) => Math.min(2000, Math.max(200, Number(ask.get(name)) || normal));
+const w = size("w", 412), h = size("h", 915);
+frame.style.width = w + "px";
+frame.style.height = h + "px";
+document.getElementById("size").textContent = w + " × " + h;
+frame.onload = () => { if (["light", "dark"].includes(ask.get("theme"))) frame.contentDocument.documentElement.dataset.theme = ask.get("theme"); };
+frame.src = "./?phone";
+</script>
+</body>
+</html>
