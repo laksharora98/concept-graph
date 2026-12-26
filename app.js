@@ -646,7 +646,9 @@ function change(extra) {
   cutNow = false;
   const typing = !onPhone() && (screen.view === "split" ? main.querySelector(".blank.on") : screen.view === "ask" ? $("box") : null);
   const next = $("next") && !$("next").classList.contains("quiet") && !$("next").disabled ? $("next") : null;
-  const to = typing || (screen.view === "work" ? main.querySelector(".tap") : null) || next || main.querySelector(".options button:not(:disabled)") || main;
+  // Never on one of several choices: a stray Enter would pick it, and it could be the right one.
+  const taps = screen.view === "work" ? main.querySelectorAll(".tap") : [];
+  const to = typing || (taps.length === 1 ? taps[0] : null) || next || main;
   to.focus({ preventScroll: true });
   if (typing && screen.bad.length) typing.select();                       // the wrong number is selected, so typing replaces it
 }
